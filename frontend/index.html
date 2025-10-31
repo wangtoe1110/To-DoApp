@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>React To-Do (Simple HTML)</title>
+
+    <!-- React + ReactDOM + Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f7f7f7;
+        text-align: center;
+        margin-top: 40px;
+      }
+      form {
+        margin-bottom: 15px;
+      }
+      input {
+        padding: 6px;
+        width: 220px;
+      }
+      button {
+        padding: 6px 12px;
+        margin-left: 4px;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        background: white;
+        margin: 6px auto;
+        width: 300px;
+        padding: 8px;
+        display: flex;
+        justify-content: space-between;
+        border-radius: 5px;
+        box-shadow: 0 0 4px rgba(0, 0, 0, 0.1);
+      }
+      .completed {
+        text-decoration: line-through;
+        color: gray;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>📝 Simple React To-Do App</h2>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+      const API = "http://localhost:5000/api/tasks";
+
+      function App() {
+        const [tasks, setTasks] = useState([]);
+        const [title, setTitle] = useState("");
+        const [message, setMessage] = useState("");
+
+        useEffect(() => {
+          loadTasks();
+        }, []);
+
+        async function loadTasks() {
+          try {
+            const res = await fetch(API);
+            const data = await res.json();
+            setTasks(data);
+          } catch (err) {
+            console.error("Backend not running?");
+          }
+        }
+
+        async function addTask(e) {
+          e.preventDefault();
+          if (!title.trim()) return;
+          const res = await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title }),
+          });
+          const newTask = await res.json();
+          setTasks([...tasks, newTask]);
+          setTitle("");
+          showMsg("✅ Task added!");
+        }
+
+        async function toggleTask(id, completed) {
+          const res = await fetch(`${API}/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ completed }),
+          });
+          const updated = await res.json();
+          setTasks(tasks.map((t) => (t._id === id ? updated : t)));
+        }
+
+        async function delTask(id) {
+          await fetch(`${API}/${id}`, { method: "DELETE" });
+          setTasks(tasks.filter((t) => t._id !== id));
+          showMsg("🗑️ Deleted!");
+        }
+
+        function showMsg(msg) {
+          setMessage(msg);
+          setTimeout(() => setMessage(""), 1500);
+        }
+
+        return (
+          <div>
+            {message && <p>{message}</p>}
+            <form onSubmit={addTask}>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Enter new task..."
+              />
+              <button type="submit">Add</button>
+            </form>
+
+            <ul>
+              {tasks.map((t) => (
+                <li key={t._id}>
+                  <span
+                    className={t.completed ? "completed" : ""}
+                    onClick={() => toggleTask(t._id, !t.completed)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {t.title}
+                  </span>
+                  <button onClick={() => delTask(t._id)}>❌</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
